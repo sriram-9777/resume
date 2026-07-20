@@ -15,6 +15,13 @@
       "when": 1784564501640,
       "tag": "0001_brave_mongoose",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1784565502295,
+      "tag": "0002_eminent_wraith",
+      "breakpoints": true
     }
   ]
 }

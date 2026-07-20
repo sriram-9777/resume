@@ -49,6 +49,19 @@ async function ensureSchema() {
     db.prepare("CREATE INDEX IF NOT EXISTS candidates_job_idx ON candidates(job_id)"),
     db.prepare("CREATE INDEX IF NOT EXISTS candidates_stage_idx ON candidates(stage)"),
     db.prepare("CREATE INDEX IF NOT EXISTS interviews_candidate_idx ON interviews(candidate_id)"),
+    db.prepare(`CREATE TABLE IF NOT EXISTS resumes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+      storage_key TEXT NOT NULL UNIQUE,
+      file_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'Parsed',
+      source TEXT NOT NULL DEFAULT 'Direct upload',
+      parsed_data TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`),
+    db.prepare("CREATE INDEX IF NOT EXISTS resumes_candidate_idx ON resumes(candidate_id)"),
   ]);
 }
 
@@ -81,15 +94,17 @@ function shapeCandidate(row: CandidateRow) {
 export async function GET() {
   try {
     await ensureSchema();
-    const [jobsResult, candidatesResult, interviewsResult] = await env.DB.batch([
+    const [jobsResult, candidatesResult, interviewsResult, resumesResult] = await env.DB.batch([
       env.DB.prepare("SELECT * FROM jobs ORDER BY created_at DESC, id DESC"),
       env.DB.prepare("SELECT * FROM candidates ORDER BY score DESC, created_at DESC"),
       env.DB.prepare("SELECT i.*, c.name AS candidate_name, c.role AS candidate_role FROM interviews i JOIN candidates c ON c.id = i.candidate_id ORDER BY i.scheduled_at ASC"),
+      env.DB.prepare("SELECT r.id, r.candidate_id, r.file_name, r.mime_type, r.size, r.status, r.source, r.created_at, c.name AS candidate_name FROM resumes r JOIN candidates c ON c.id = r.candidate_id ORDER BY r.created_at DESC"),
     ]);
     return Response.json({
       jobs: (jobsResult.results as unknown as JobRow[]).map(shapeJob),
       candidates: (candidatesResult.results as unknown as CandidateRow[]).map(shapeCandidate),
       interviews: interviewsResult.results,
+      resumes: resumesResult.results,
     });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Unable to load workspace" }, { status: 500 });

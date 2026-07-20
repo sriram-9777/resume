@@ -43,3 +43,16 @@ export const aiAnalyses = sqliteTable("ai_analyses", {
   result: text("result").notNull(),
   createdAt: text("created_at").notNull(),
 });
+
+export const resumes = sqliteTable("resumes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  candidateId: integer("candidate_id").notNull().references(() => candidates.id, { onDelete: "cascade" }),
+  storageKey: text("storage_key").notNull().unique(),
+  fileName: text("file_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  size: integer("size").notNull(),
+  status: text("status").notNull().default("Parsed"),
+  source: text("source").notNull().default("Direct upload"),
+  parsedData: text("parsed_data").notNull(),
+  createdAt: text("created_at").notNull(),
+});
