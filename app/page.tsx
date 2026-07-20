@@ -6,6 +6,7 @@ type Job = { id:number; title:string; department:string; location:string; employ
 type Candidate = { id:number; name:string; email:string; role:string; experience:number; skills:string[]; jobId:number|null; stage:string; score:number; createdAt:string };
 type Interview = { id:number; candidate_id:number; candidate_name:string; candidate_role:string; scheduled_at:string; format:string; status:string };
 type WorkspaceData = { jobs:Job[]; candidates:Candidate[]; interviews:Interview[] };
+type AiAnalysis = { summary:string; strengths:string[]; risks:string[]; recommendation:"Strong yes"|"Yes"|"Consider"|"No"; recommendationReason:string; technicalQuestions:string[]; behavioralQuestions:string[] };
 type Modal = "job" | "candidate" | "interview" | null;
 
 const nav = [["⌂","Overview"],["▣","Jobs"],["♙","Candidates"],["✦","AI workspace"],["◫","Interviews"],["↗","Analytics"]];
@@ -16,6 +17,8 @@ export default function Home() {
   const [active,setActive] = useState("Overview");
   const [modal,setModal] = useState<Modal>(null);
   const [selected,setSelected] = useState<Candidate|null>(null);
+  const [analysis,setAnalysis] = useState<AiAnalysis|null>(null);
+  const [aiLoading,setAiLoading] = useState(false);
   const [interviewCandidate,setInterviewCandidate] = useState<Candidate|null>(null);
   const [query,setQuery] = useState("");
   const [loading,setLoading] = useState(true);
@@ -36,6 +39,14 @@ export default function Home() {
   },[]);
 
   useEffect(() => { void load(); },[load]);
+  useEffect(()=>{
+    setAnalysis(null);
+    if(!selected) return;
+    void fetch(`/api/ai/analyze?candidateId=${selected.id}`,{cache:"no-store"}).then(async response=>{
+      const payload=await response.json() as {analysis?:AiAnalysis};
+      if(response.ok&&payload.analysis) setAnalysis(payload.analysis);
+    }).catch(()=>undefined);
+  },[selected]);
 
   const notify = (message:string) => { setToast(message); window.setTimeout(()=>setToast(""),2600); };
   const jobById = useMemo(()=>new Map(data.jobs.map(job=>[job.id,job])),[data.jobs]);
@@ -78,6 +89,16 @@ export default function Home() {
   async function seed() { await mutate("/api/workspace",{method:"POST",body:JSON.stringify({kind:"seed"})},"Sample workspace added"); }
 
   const openInterview = (candidate:Candidate) => { setInterviewCandidate(candidate); setModal("interview"); setSelected(null); };
+  const runAiAnalysis = async (candidate:Candidate) => {
+    setAiLoading(true); setError("");
+    try {
+      const response=await fetch("/api/ai/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({candidateId:candidate.id})});
+      const payload=await response.json() as {analysis?:AiAnalysis;error?:string};
+      if(!response.ok||!payload.analysis) throw new Error(payload.error??"Gemini analysis failed");
+      setAnalysis(payload.analysis); notify("Gemini analysis completed");
+    } catch(reason){setError(reason instanceof Error?reason.message:"Gemini analysis failed")}
+    finally{setAiLoading(false)}
+  };
 
   return <main className="app-shell">
     <aside className={`sidebar ${menuOpen?"sidebar-open":""}`}>
@@ -105,7 +126,7 @@ export default function Home() {
     {modal==="job"&&<JobModal close={()=>setModal(null)} submit={submitJob} saving={saving} />}
     {modal==="candidate"&&<CandidateModal jobs={data.jobs.filter(j=>j.status==="Open")} close={()=>setModal(null)} submit={submitCandidate} saving={saving} />}
     {modal==="interview"&&interviewCandidate&&<InterviewModal candidate={interviewCandidate} close={()=>{setModal(null);setInterviewCandidate(null)}} submit={submitInterview} saving={saving} />}
-    {selected&&<CandidateDrawer candidate={selected} job={selected.jobId?jobById.get(selected.jobId):undefined} close={()=>setSelected(null)} update={updateCandidate} interview={()=>openInterview(selected)} remove={()=>{void remove("candidate",selected.id,selected.name);setSelected(null)}} />}
+    {selected&&<CandidateDrawer candidate={selected} job={selected.jobId?jobById.get(selected.jobId):undefined} analysis={analysis} aiLoading={aiLoading} analyze={()=>void runAiAnalysis(selected)} close={()=>setSelected(null)} update={updateCandidate} interview={()=>openInterview(selected)} remove={()=>{void remove("candidate",selected.id,selected.name);setSelected(null)}} />}
     {menuOpen&&<button className="scrim" aria-label="Close navigation" onClick={()=>setMenuOpen(false)} />}
     {toast&&<div className="toast"><span>✓</span>{toast}</div>}
   </main>;
@@ -149,7 +170,7 @@ function TextArea(props:{label:string;name:string;placeholder:string}) { return 
 function SelectField({label,name,options,wide=false}:{label:string;name:string;options:string[];wide?:boolean}) { return <label className={`field ${wide?"wide":""}`}><span>{label}</span><select name={name}>{options.map(option=><option key={option}>{option}</option>)}</select></label>}
 function FormActions({close,saving,label}:{close:()=>void;saving:boolean;label:string}) { return <div className="form-actions wide"><button type="button" onClick={close}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":label}</button></div>}
 
-function CandidateDrawer({candidate,job,close,update,interview,remove}:{candidate:Candidate;job?:Job;close:()=>void;update:(id:number,stage:string)=>void;interview:()=>void;remove:()=>void}) { const required=job?.skills??[];const matched=required.filter(skill=>candidate.skills.some(s=>s.toLowerCase()===skill.toLowerCase()));const questions=generateQuestions(candidate,job);return <div className="drawer-layer" role="dialog" aria-modal="true"><button className="drawer-scrim" onClick={close} aria-label="Close candidate"/><aside className="drawer"><div className="drawer-top"><button className="close" onClick={close}>×</button><span className="ai-badge">✦ EXPLAINABLE AI BRIEF</span><div className="avatar drawer-avatar violet">{initials(candidate.name)}</div><h2>{candidate.name}</h2><p>{candidate.role} · {candidate.experience} years</p><div className="large-score"><strong>{candidate.score}%</strong><span>job match</span></div></div><div className="drawer-body"><h3>Application</h3><p>{job?`${job.title} · ${job.department}`:"General talent pool"}</p><div className="match-grid"><div><span>Required skills</span><strong>{matched.length}/{required.length||candidate.skills.length}</strong></div><div><span>Experience</span><strong>{candidate.experience}y</strong></div><div><span>Stage</span><strong>{candidate.stage}</strong></div></div><h3>Skills</h3><div className="strengths">{candidate.skills.map(skill=><span key={skill}>{matched.includes(skill)?"✓":"·"} {skill}</span>)}</div><h3>Generated interview questions</h3><ol className="question-list">{questions.map(question=><li key={question}>{question}</li>)}</ol><label className="field"><span>Move candidate</span><select value={candidate.stage} onChange={e=>void update(candidate.id,e.target.value)}>{stages.map(stage=><option key={stage}>{stage}</option>)}</select></label><button className="danger-link drawer-delete" onClick={remove}>Delete candidate</button></div><div className="drawer-actions"><button onClick={close}>Close</button><button className="primary-button" onClick={interview}>◫ Schedule interview</button></div></aside></div>}
+function CandidateDrawer({candidate,job,analysis,aiLoading,analyze,close,update,interview,remove}:{candidate:Candidate;job?:Job;analysis:AiAnalysis|null;aiLoading:boolean;analyze:()=>void;close:()=>void;update:(id:number,stage:string)=>void;interview:()=>void;remove:()=>void}) { const required=job?.skills??[];const matched=required.filter(skill=>candidate.skills.some(s=>s.toLowerCase()===skill.toLowerCase()));const fallbackQuestions=generateQuestions(candidate,job);const questions=analysis?[...analysis.technicalQuestions,...analysis.behavioralQuestions]:fallbackQuestions;return <div className="drawer-layer" role="dialog" aria-modal="true"><button className="drawer-scrim" onClick={close} aria-label="Close candidate"/><aside className="drawer"><div className="drawer-top"><button className="close" onClick={close}>×</button><span className="ai-badge">✦ EXPLAINABLE AI BRIEF</span><div className="avatar drawer-avatar violet">{initials(candidate.name)}</div><h2>{candidate.name}</h2><p>{candidate.role} · {candidate.experience} years</p><div className="large-score"><strong>{candidate.score}%</strong><span>job match</span></div></div><div className="drawer-body"><h3>Application</h3><p>{job?`${job.title} · ${job.department}`:"General talent pool"}</p><div className="match-grid"><div><span>Required skills</span><strong>{matched.length}/{required.length||candidate.skills.length}</strong></div><div><span>Experience</span><strong>{candidate.experience}y</strong></div><div><span>Stage</span><strong>{candidate.stage}</strong></div></div><h3>Skills</h3><div className="strengths">{candidate.skills.map(skill=><span key={skill}>{matched.includes(skill)?"✓":"·"} {skill}</span>)}</div>{analysis?<section className="gemini-analysis"><div className="gemini-heading"><span>✦ GEMINI ASSESSMENT</span><strong className={`recommendation ${analysis.recommendation.toLowerCase().replace(" ","-")}`}>{analysis.recommendation}</strong></div><p>{analysis.summary}</p><h3>Evidence-based strengths</h3><ul className="analysis-list strengths-list">{analysis.strengths.map(item=><li key={item}>{item}</li>)}</ul><h3>Risks and evidence gaps</h3><ul className="analysis-list risks-list">{analysis.risks.map(item=><li key={item}>{item}</li>)}</ul><div className="recommendation-reason"><strong>Recommendation rationale</strong><p>{analysis.recommendationReason}</p></div></section>:<button className="gemini-button" onClick={analyze} disabled={aiLoading}><span>✦</span><div><strong>{aiLoading?"Analyzing candidate…":"Run Gemini analysis"}</strong><small>Generate strengths, risks and recommendation</small></div>→</button>}<h3>Generated interview questions</h3><ol className="question-list">{questions.map(question=><li key={question}>{question}</li>)}</ol><p className="ai-disclaimer">AI output supports recruiter review and must not be used as the sole hiring decision.</p><label className="field"><span>Move candidate</span><select value={candidate.stage} onChange={e=>void update(candidate.id,e.target.value)}>{stages.map(stage=><option key={stage}>{stage}</option>)}</select></label><button className="danger-link drawer-delete" onClick={remove}>Delete candidate</button></div><div className="drawer-actions"><button onClick={close}>Close</button><button className="primary-button" onClick={interview}>◫ Schedule interview</button></div></aside></div>}
 function Empty({icon,title,text,action,label}:{icon:string;title:string;text:string;action?:()=>void;label?:string}) { return <section className="empty-panel"><span>{icon}</span><h2>{title}</h2><p>{text}</p>{action&&<button className="primary-button" onClick={action}>＋ {label}</button>}</section>}
 
 function initials(name:string){return name.split(" ").map(part=>part[0]).join("").slice(0,2).toUpperCase()}

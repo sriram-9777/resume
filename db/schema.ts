@@ -34,3 +34,12 @@ export const interviews = sqliteTable("interviews", {
   status: text("status").notNull().default("Scheduled"),
   createdAt: text("created_at").notNull(),
 });
+
+export const aiAnalyses = sqliteTable("ai_analyses", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  candidateId: integer("candidate_id").notNull().references(() => candidates.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull().default("gemini"),
+  model: text("model").notNull(),
+  result: text("result").notNull(),
+  createdAt: text("created_at").notNull(),
+});

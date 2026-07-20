@@ -8,6 +8,13 @@
       "when": 1784563776867,
       "tag": "0000_normal_major_mapleleaf",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1784564501640,
+      "tag": "0001_brave_mongoose",
+      "breakpoints": true
     }
   ]
 }
