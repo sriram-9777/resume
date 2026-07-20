@@ -1,4 +1,36 @@
-// Intentionally empty by default.
-// Add Drizzle tables here when the site actually needs a database.
-// See examples/d1/db/schema.ts for an opt-in example.
-export {};
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+export const jobs = sqliteTable("jobs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  title: text("title").notNull(),
+  department: text("department").notNull(),
+  location: text("location").notNull(),
+  employmentType: text("employment_type").notNull(),
+  description: text("description").notNull().default(""),
+  skills: text("skills").notNull().default("[]"),
+  minExperience: integer("min_experience").notNull().default(0),
+  status: text("status").notNull().default("Open"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const candidates = sqliteTable("candidates", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  role: text("role").notNull(),
+  experience: integer("experience").notNull().default(0),
+  skills: text("skills").notNull().default("[]"),
+  jobId: integer("job_id").references(() => jobs.id, { onDelete: "set null" }),
+  stage: text("stage").notNull().default("New"),
+  score: integer("score").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+});
+
+export const interviews = sqliteTable("interviews", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  candidateId: integer("candidate_id").notNull().references(() => candidates.id, { onDelete: "cascade" }),
+  scheduledAt: text("scheduled_at").notNull(),
+  format: text("format").notNull().default("Video"),
+  status: text("status").notNull().default("Scheduled"),
+  createdAt: text("created_at").notNull(),
+});
