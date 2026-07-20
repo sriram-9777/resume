@@ -22,6 +22,13 @@
       "when": 1784565502295,
       "tag": "0002_eminent_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1784569442170,
+      "tag": "0003_silky_junta",
+      "breakpoints": true
     }
   ]
 }

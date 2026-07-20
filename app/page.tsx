@@ -6,7 +6,7 @@ type Job = { id:number; title:string; department:string; location:string; employ
 type Candidate = { id:number; name:string; email:string; role:string; experience:number; skills:string[]; jobId:number|null; stage:string; score:number; createdAt:string };
 type Interview = { id:number; candidate_id:number; candidate_name:string; candidate_role:string; scheduled_at:string; format:string; status:string };
 type ResumeRecord = { id:number; candidate_id:number; candidate_name:string; file_name:string; mime_type:string; size:number; status:string; source:string; created_at:string };
-type WorkspaceData = { jobs:Job[]; candidates:Candidate[]; interviews:Interview[]; resumes:ResumeRecord[] };
+type WorkspaceData = { user?:{displayName:string;email:string}; jobs:Job[]; candidates:Candidate[]; interviews:Interview[]; resumes:ResumeRecord[]; pagination?:{jobs:{page:number;pageSize:number;total:number;totalPages:number};candidates:{page:number;pageSize:number;total:number;totalPages:number}} };
 type AiAnalysis = { summary:string; strengths:string[]; risks:string[]; recommendation:"Strong yes"|"Yes"|"Consider"|"No"; recommendationReason:string; technicalQuestions:string[]; behavioralQuestions:string[] };
 type Modal = "job" | "candidate" | "resume" | "interview" | null;
 
@@ -30,7 +30,7 @@ export default function Home() {
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/workspace",{cache:"no-store"});
+      const response = await fetch("/api/workspace?pageSize=50",{cache:"no-store"});
       const payload = await response.json() as WorkspaceData & {error?:string};
       if (!response.ok) throw new Error(payload.error ?? "Unable to load the workspace");
       setData(payload);
@@ -117,7 +117,7 @@ export default function Home() {
       <div className="brand"><span className="brand-mark">R</span><span>Recruit<span>AI</span></span></div>
       <nav aria-label="Primary navigation"><p className="nav-label">Workspace</p>{nav.map(([icon,label])=><button key={label} className={active===label?"nav-item active":"nav-item"} onClick={()=>{setActive(label);setMenuOpen(false)}}><span className="nav-icon">{icon}</span>{label}{label==="Candidates"&&<small>{data.candidates.length}</small>}</button>)}</nav>
       <div className="usage-card"><div className="usage-title"><span>Workspace health</span><strong>Live</strong></div><div className="progress"><span style={{width:"100%"}} /></div><p>{data.jobs.length} jobs · {data.candidates.length} candidates</p><button onClick={()=>setActive("Analytics")}>View analytics <span>→</span></button></div>
-      <div className="profile"><div className="avatar avatar-user">RK</div><div><strong>Recruiter workspace</strong><span>Private · RecruitAI</span></div></div>
+      <div className="profile"><div className="avatar avatar-user">{initials(data.user?.displayName??"Recruiter")}</div><div><strong>{data.user?.displayName??"Recruiter"}</strong><span>{data.user?.email??"Private workspace"}</span></div><a href="/signout-with-chatgpt?return_to=%2F">Sign out</a></div>
     </aside>
 
     <section className="workspace">

@@ -54,5 +54,25 @@ export const resumes = sqliteTable("resumes", {
   status: text("status").notNull().default("Parsed"),
   source: text("source").notNull().default("Direct upload"),
   parsedData: text("parsed_data").notNull(),
+  uploadedBy: text("uploaded_by").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+});
+
+export const auditLogs = sqliteTable("audit_logs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  actor: text("actor").notNull(),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id"),
+  metadata: text("metadata").notNull().default("{}"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text("key").primaryKey(),
+  actor: text("actor").notNull(),
+  scope: text("scope").notNull(),
+  bucket: integer("bucket").notNull(),
+  count: integer("count").notNull().default(1),
   createdAt: text("created_at").notNull(),
 });
