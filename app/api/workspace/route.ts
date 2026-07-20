@@ -12,7 +12,7 @@ function shapeCandidate(row: CandidateRow) { return { id:row.id,name:row.name,em
 function pageNumber(value:string|null, fallback:number, max=100){ return Math.min(max,Math.max(1,Number(value)||fallback)); }
 
 export async function GET(request: Request) {
-  const identity = await requireApiUser(); if (identity.response) return identity.response;
+  const identity = await requireApiUser(request,env.DB); if (identity.response) return identity.response;
   try {
     await ensureDatabase(env.DB);
     const params=new URL(request.url).searchParams;
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const identity=await requireApiUser(); if(identity.response)return identity.response;
+  const identity=await requireApiUser(request,env.DB); if(identity.response)return identity.response;
   try{
     await ensureDatabase(env.DB); const body=await request.json() as Record<string,unknown>;
     const validation=validateWorkspacePayload(body);if(validation)return Response.json({error:validation},{status:400});
@@ -63,11 +63,11 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request:Request){
-  const identity=await requireApiUser();if(identity.response)return identity.response;
+  const identity=await requireApiUser(request,env.DB);if(identity.response)return identity.response;
   try{await ensureDatabase(env.DB);const body=await request.json() as Record<string,unknown>;const id=Number(body.id);if(!id)return Response.json({error:"A valid id is required."},{status:400});if(body.kind==="candidate-stage"){const stage=String(body.stage??"");if(!["New","Review","Screening","Interview","Offer","Hired","Rejected"].includes(stage))return Response.json({error:"Invalid stage."},{status:400});await env.DB.prepare("UPDATE candidates SET stage=? WHERE id=?").bind(stage,id).run();await writeAudit(env.DB,{actor:identity.user.email,action:"update_stage",entityType:"candidate",entityId:id,metadata:{stage}});return Response.json({ok:true})}if(body.kind==="job-status"){const status=String(body.status??"");if(!["Open","Paused","Closed"].includes(status))return Response.json({error:"Invalid status."},{status:400});await env.DB.prepare("UPDATE jobs SET status=? WHERE id=?").bind(status,id).run();await writeAudit(env.DB,{actor:identity.user.email,action:"update_status",entityType:"job",entityId:id,metadata:{status}});return Response.json({ok:true})}return Response.json({error:"Unknown update."},{status:400})}catch(error){return Response.json({error:error instanceof Error?error.message:"Unable to update record"},{status:500})}
 }
 
 export async function DELETE(request:Request){
-  const identity=await requireApiUser();if(identity.response)return identity.response;
+  const identity=await requireApiUser(request,env.DB);if(identity.response)return identity.response;
   try{await ensureDatabase(env.DB);const url=new URL(request.url);const kind=url.searchParams.get("kind");const id=Number(url.searchParams.get("id"));if(!id||!["job","candidate","interview"].includes(kind??""))return Response.json({error:"Invalid delete request."},{status:400});const table=kind==="job"?"jobs":kind==="candidate"?"candidates":"interviews";await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run();await writeAudit(env.DB,{actor:identity.user.email,action:"delete",entityType:kind!,entityId:id});return Response.json({ok:true})}catch(error){return Response.json({error:error instanceof Error?error.message:"Unable to delete record"},{status:500})}
 }

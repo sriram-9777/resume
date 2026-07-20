@@ -30,7 +30,7 @@ test("all application API handlers enforce server-side identity", async () => {
     const source = await readFile(new URL(`../app/api/${file}`, import.meta.url), "utf8");
     for (const match of source.matchAll(/export async function (GET|POST|PATCH|DELETE)/g)) {
       const start = match.index ?? 0;
-      assert.match(source.slice(start, start + 300), /requireApiUser\(\)/, `${file} ${match[1]} must authenticate`);
+      assert.match(source.slice(start, start + 350), /requireApiUser\(request/, `${file} ${match[1]} must authenticate`);
     }
   }
 });

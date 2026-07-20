@@ -9,6 +9,8 @@ export async function ensureDatabase(db: D1Database): Promise<void> {
     db.prepare(`CREATE TABLE IF NOT EXISTS resumes (id INTEGER PRIMARY KEY AUTOINCREMENT, candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE CASCADE, storage_key TEXT NOT NULL UNIQUE, file_name TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'Parsed', source TEXT NOT NULL DEFAULT 'Direct upload', parsed_data TEXT NOT NULL, uploaded_by TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT, metadata TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL)`),
     db.prepare(`CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY NOT NULL, actor TEXT NOT NULL, scope TEXT NOT NULL, bucket INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, password_salt TEXT NOT NULL, created_at TEXT NOT NULL)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS auth_sessions (token_hash TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL, created_at TEXT NOT NULL)`),
     db.prepare("CREATE INDEX IF NOT EXISTS candidates_job_idx ON candidates(job_id)"),
     db.prepare("CREATE INDEX IF NOT EXISTS candidates_stage_idx ON candidates(stage)"),
     db.prepare("CREATE INDEX IF NOT EXISTS interviews_candidate_idx ON interviews(candidate_id)"),
@@ -18,6 +20,8 @@ export async function ensureDatabase(db: D1Database): Promise<void> {
     db.prepare("CREATE INDEX IF NOT EXISTS audit_logs_actor_idx ON audit_logs(actor)"),
     db.prepare("CREATE INDEX IF NOT EXISTS audit_logs_created_at_idx ON audit_logs(created_at)"),
     db.prepare("CREATE INDEX IF NOT EXISTS rate_limits_actor_scope_idx ON rate_limits(actor, scope)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS auth_sessions_user_idx ON auth_sessions(user_id)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS auth_sessions_expires_idx ON auth_sessions(expires_at)"),
   ]);
 }
 

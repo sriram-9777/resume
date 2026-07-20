@@ -32,6 +32,7 @@ export default function Home() {
     try {
       const response = await fetch("/api/workspace?pageSize=50",{cache:"no-store"});
       const payload = await response.json() as WorkspaceData & {error?:string};
+      if (response.status===401) { window.location.replace("/login"); return; }
       if (!response.ok) throw new Error(payload.error ?? "Unable to load the workspace");
       setData(payload);
       setError("");
@@ -99,6 +100,7 @@ export default function Home() {
     await mutate(`/api/workspace?kind=${kind}&id=${id}`,{method:"DELETE"},`${label} deleted`);
   }
   async function seed() { await mutate("/api/workspace",{method:"POST",body:JSON.stringify({kind:"seed"})},"Sample workspace added"); }
+  async function signOut(){await fetch("/api/auth/logout",{method:"POST"});window.location.replace("/login")}
 
   const openInterview = (candidate:Candidate) => { setInterviewCandidate(candidate); setModal("interview"); setSelected(null); };
   const runAiAnalysis = async (candidate:Candidate) => {
@@ -117,7 +119,7 @@ export default function Home() {
       <div className="brand"><span className="brand-mark">R</span><span>Recruit<span>AI</span></span></div>
       <nav aria-label="Primary navigation"><p className="nav-label">Workspace</p>{nav.map(([icon,label])=><button key={label} className={active===label?"nav-item active":"nav-item"} onClick={()=>{setActive(label);setMenuOpen(false)}}><span className="nav-icon">{icon}</span>{label}{label==="Candidates"&&<small>{data.candidates.length}</small>}</button>)}</nav>
       <div className="usage-card"><div className="usage-title"><span>Workspace health</span><strong>Live</strong></div><div className="progress"><span style={{width:"100%"}} /></div><p>{data.jobs.length} jobs · {data.candidates.length} candidates</p><button onClick={()=>setActive("Analytics")}>View analytics <span>→</span></button></div>
-      <div className="profile"><div className="avatar avatar-user">{initials(data.user?.displayName??"Recruiter")}</div><div><strong>{data.user?.displayName??"Recruiter"}</strong><span>{data.user?.email??"Private workspace"}</span></div><a href="/signout-with-chatgpt?return_to=%2F">Sign out</a></div>
+      <div className="profile"><div className="avatar avatar-user">{initials(data.user?.displayName??"Recruiter")}</div><div><strong>{data.user?.displayName??"Recruiter"}</strong><span>{data.user?.email??"Private workspace"}</span></div><button onClick={()=>void signOut()}>Sign out</button></div>
     </aside>
 
     <section className="workspace">

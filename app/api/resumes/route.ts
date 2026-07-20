@@ -13,9 +13,9 @@ function toBase64(buffer:ArrayBuffer){const bytes=new Uint8Array(buffer);let bin
 function safeFileName(value:string){return value.replace(/[\r\n\"]/g,"")}
 
 export async function POST(request:Request){
-  const identity=await requireApiUser();if(identity.response)return identity.response;
+  const appEnv=env as unknown as ResumeEnv;const identity=await requireApiUser(request,appEnv.DB);if(identity.response)return identity.response;
   try{
-    const appEnv=env as unknown as ResumeEnv;await ensureDatabase(appEnv.DB);const limited=await enforceRateLimit(appEnv.DB,{actor:identity.user.email,scope:"resume-upload",limit:10,windowSeconds:3600});if(limited)return limited;
+    await ensureDatabase(appEnv.DB);const limited=await enforceRateLimit(appEnv.DB,{actor:identity.user.email,scope:"resume-upload",limit:10,windowSeconds:3600});if(limited)return limited;
     const form=await request.formData();const value=form.get("resume");const file=value instanceof File?value:null;const jobId=Number(form.get("jobId"));const validation=validateResumeFile(file,jobId);if(validation)return Response.json({error:validation.message},{status:validation.status});
     const job=await appEnv.DB.prepare("SELECT * FROM jobs WHERE id=? AND status='Open'").bind(jobId).first<JobRow>();if(!job)return Response.json({error:"The selected open job could not be found."},{status:404});if(!appEnv.GEMINI_API_KEY)return Response.json({error:"Gemini résumé parsing is not configured."},{status:503});
     const bytes=await file!.arrayBuffer();const prompt=`Extract only facts explicitly present in this résumé. Do not infer protected traits or fabricate missing details. Return concise structured candidate information suitable for recruiter verification. The candidate is applying for ${job.title} in ${job.department}.`;
@@ -29,6 +29,6 @@ export async function POST(request:Request){
 }
 
 export async function GET(request:Request){
-  const identity=await requireApiUser();if(identity.response)return identity.response;
+  const appEnv=env as unknown as ResumeEnv;const identity=await requireApiUser(request,appEnv.DB);if(identity.response)return identity.response;
   try{const appEnv=env as unknown as ResumeEnv;await ensureDatabase(appEnv.DB);const id=Number(new URL(request.url).searchParams.get("id"));if(!id)return Response.json({error:"Resume id is required."},{status:400});const record=await appEnv.DB.prepare("SELECT storage_key,file_name,mime_type,uploaded_by FROM resumes WHERE id=?").bind(id).first<{storage_key:string;file_name:string;mime_type:string;uploaded_by:string}>();if(!record)return Response.json({error:"Résumé not found."},{status:404});if(record.uploaded_by&&record.uploaded_by.toLowerCase()!==identity.user.email.toLowerCase())return Response.json({error:"You do not have access to this résumé."},{status:403});const object=await appEnv.RESUMES.get(record.storage_key);if(!object)return Response.json({error:"Résumé file is unavailable."},{status:404});await writeAudit(appEnv.DB,{actor:identity.user.email,action:"download",entityType:"resume",entityId:id});return new Response(object.body,{headers:{"Content-Type":record.mime_type,"Content-Disposition":`attachment; filename="${safeFileName(record.file_name)}"`,"Cache-Control":"private, no-store"}})}catch(error){return Response.json({error:error instanceof Error?error.message:"Unable to download résumé"},{status:500})}
 }

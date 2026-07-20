@@ -10,12 +10,12 @@ type JobRow={title:string;department:string;description:string;skills:string;min
 type Analysis={summary:string;strengths:string[];risks:string[];recommendation:"Strong yes"|"Yes"|"Consider"|"No";recommendationReason:string;technicalQuestions:string[];behavioralQuestions:string[]};
 
 export async function GET(request:Request){
-  const identity=await requireApiUser();if(identity.response)return identity.response;
+  const identity=await requireApiUser(request,env.DB);if(identity.response)return identity.response;
   try{await ensureDatabase(env.DB);const id=Number(new URL(request.url).searchParams.get("candidateId"));if(!id)return Response.json({error:"candidateId is required"},{status:400});const row=await env.DB.prepare("SELECT result,model,created_at FROM ai_analyses WHERE candidate_id=? ORDER BY id DESC LIMIT 1").bind(id).first<{result:string;model:string;created_at:string}>();return Response.json({analysis:row?JSON.parse(row.result):null,model:row?.model??null,createdAt:row?.created_at??null})}catch(error){return Response.json({error:error instanceof Error?error.message:"Unable to load AI analysis"},{status:500})}
 }
 
 export async function POST(request:Request){
-  const identity=await requireApiUser();if(identity.response)return identity.response;
+  const identity=await requireApiUser(request,env.DB);if(identity.response)return identity.response;
   try{
     await ensureDatabase(env.DB);const limited=await enforceRateLimit(env.DB,{actor:identity.user.email,scope:"ai-analyze",limit:30,windowSeconds:3600});if(limited)return limited;
     const body=await request.json() as Record<string,unknown>;const validation=validateAnalyzePayload(body);if(validation)return Response.json({error:validation},{status:400});const candidateId=Number(body.candidateId);
