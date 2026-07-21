@@ -16,6 +16,7 @@ Date: 21 July 2026
 | Recruiter portal | Pass | Jobs, candidates, search/filter/sort/pagination, notes/status, AI assistant, analytics |
 | Notifications | Conditional | In-app works; email requires production Resend credentials; SMS is intentionally future scope |
 | Security | Pass with operational action | CSP/headers, CSRF-origin defense, PBKDF2, rate limits, private files, 15-minute JWT; rotate exposed keys and set production secrets |
+| Dependency security | Pass | Official npm advisory audit reports no high or critical vulnerabilities; patched transitive versions are locked with compatible overrides |
 | Performance | Pass for architecture | Bounded queries/indexes/timing implemented; run production load baseline after deployment |
 | Monitoring | Pass for platform | Structured logs, request IDs, Server-Timing, audit logs, live/ready health endpoints |
 | Automated tests | Pass | 28 unit/API/security/accessibility tests, migration/artifact preflight, lint and production build pass |
