@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validateAnalyzePayload, validateResumeFile, validateWorkspacePayload } from "../app/api/_lib/validation.ts";
+import { validateAnalyzePayload, validatePdfBytes, validateResumeFile, validateWorkspacePayload } from "../app/api/_lib/validation.ts";
 
 test("workspace API accepts valid records and rejects incomplete records", () => {
   assert.equal(validateWorkspacePayload({ kind:"job",title:"Engineer",department:"Product",location:"Remote" }), null);
@@ -25,12 +25,18 @@ test("résumé API accepts a PDF and rejects unsupported or missing files", () =
 });
 
 test("all application API handlers enforce server-side identity", async () => {
-  const files = ["workspace/route.ts", "ai/analyze/route.ts", "resumes/route.ts"];
+  const files = ["workspace/route.ts", "ai/analyze/route.ts", "ai/recruiter-assistant/route.ts", "auth/token/route.ts", "resumes/route.ts", "candidates/details/route.ts", "analytics/route.ts", "candidate/profile/route.ts", "candidate/jobs/route.ts", "candidate/dashboard/route.ts", "candidate/apply/route.ts", "candidate/assistant/route.ts", "candidate/notifications/route.ts", "candidate/resume-improve/route.ts"];
   for (const file of files) {
     const source = await readFile(new URL(`../app/api/${file}`, import.meta.url), "utf8");
     for (const match of source.matchAll(/export async function (GET|POST|PATCH|DELETE)/g)) {
       const start = match.index ?? 0;
-      assert.match(source.slice(start, start + 350), /requireApiUser\(request/, `${file} ${match[1]} must authenticate`);
+      assert.match(source.slice(start, start + 350), /require(?:Api|Recruiter|Candidate)User\(request/, `${file} ${match[1]} must authenticate`);
     }
   }
+});
+
+test("PDF content validation rejects disguised and active-content files", () => {
+  assert.equal(validatePdfBytes(new TextEncoder().encode("%PDF-1.7 safe").buffer), null);
+  assert.match(validatePdfBytes(new TextEncoder().encode("not a pdf").buffer) ?? "", /valid PDF/i);
+  assert.match(validatePdfBytes(new TextEncoder().encode("%PDF-1.7 /JavaScript").buffer) ?? "", /not allowed/i);
 });

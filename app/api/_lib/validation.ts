@@ -1,8 +1,29 @@
 export const MAX_RESUME_SIZE = 5 * 1024 * 1024;
+const UNSAFE_PDF_MARKERS=["/JavaScript","/JS","/OpenAction","/Launch","/EmbeddedFile"];
+
+export function validatePdfBytes(bytes:ArrayBuffer):string|null{
+  const data=new Uint8Array(bytes);
+  if(data.length<5||new TextDecoder().decode(data.slice(0,5))!=="%PDF-")return "The uploaded file is not a valid PDF.";
+  const searchable=new TextDecoder("latin1").decode(data);
+  if(UNSAFE_PDF_MARKERS.some(marker=>searchable.includes(marker)))return "PDFs containing scripts, launch actions, or embedded files are not allowed.";
+  return null;
+}
 
 export function validateAnalyzePayload(body: Record<string, unknown>): string | null {
   return Number(body.candidateId) > 0 ? null : "candidateId is required";
 }
+
+export type ValidatedAnalysis={summary:string;strengths:string[];risks:string[];recommendation:"Strong yes"|"Yes"|"Consider"|"No";recommendationReason:string;technicalQuestions:string[];behavioralQuestions:string[]};
+export function parseAnalysis(value:unknown):ValidatedAnalysis|null{
+  if(!value||typeof value!=="object")return null;const item=value as Record<string,unknown>;const recommendations=["Strong yes","Yes","Consider","No"];
+  const strings=(entry:unknown,min:number,max:number)=>Array.isArray(entry)&&entry.length>=min&&entry.length<=max&&entry.every(part=>typeof part==="string"&&part.trim().length>0);
+  if(typeof item.summary!=="string"||!item.summary.trim()||typeof item.recommendationReason!=="string"||!item.recommendationReason.trim()||!recommendations.includes(String(item.recommendation)))return null;
+  if(!strings(item.strengths,2,5)||!strings(item.risks,1,4)||!strings(item.technicalQuestions,3,5)||!strings(item.behavioralQuestions,2,4))return null;
+  return item as ValidatedAnalysis;
+}
+
+export type RejectionFeedback={summary:string;missingSkills:string[];experienceGap:string;resumeFormattingIssues:string[];certificationSuggestions:string[];learningResources:string[];improvementRoadmap:string[]};
+export function parseRejectionFeedback(value:unknown):RejectionFeedback|null{if(!value||typeof value!=="object")return null;const item=value as Record<string,unknown>;const array=(entry:unknown)=>Array.isArray(entry)&&entry.every(value=>typeof value==="string");if(typeof item.summary!=="string"||typeof item.experienceGap!=="string"||![item.missingSkills,item.resumeFormattingIssues,item.certificationSuggestions,item.learningResources,item.improvementRoadmap].every(array))return null;return item as RejectionFeedback}
 
 export function validateWorkspacePayload(body: Record<string, unknown>): string | null {
   const kind = String(body.kind ?? "");

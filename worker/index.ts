@@ -27,6 +27,8 @@ interface ExecutionContext {
 
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const started=performance.now();
+    const requestId=request.headers.get("x-request-id")??crypto.randomUUID();
     const url = new URL(request.url);
 
     if (url.pathname === "/_vinext/image") {
@@ -40,7 +42,20 @@ const worker = {
       }, allowedWidths);
     }
 
-    return handler.fetch(request, env, ctx);
+    let response:Response;
+    try{response=await handler.fetch(request, env, ctx)}catch(error){console.error(JSON.stringify({level:"error",event:"unhandled_request",requestId,method:request.method,path:url.pathname,message:error instanceof Error?error.message:"Unknown error"}));return Response.json({error:"Unexpected server error.",requestId},{status:500,headers:{"X-Request-Id":requestId}})}
+    const secured=new Response(response.body,response);
+    secured.headers.set("Content-Security-Policy","default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws: wss:");
+    secured.headers.set("Referrer-Policy","strict-origin-when-cross-origin");
+    secured.headers.set("X-Content-Type-Options","nosniff");
+    secured.headers.set("X-Frame-Options","DENY");
+    secured.headers.set("Permissions-Policy","camera=(), microphone=(), geolocation=(), payment=()");
+    secured.headers.set("X-Request-Id",requestId);
+    secured.headers.set("Server-Timing",`app;dur=${(performance.now()-started).toFixed(1)}`);
+    if(url.pathname.startsWith("/api/")&&!url.pathname.startsWith("/api/health/"))secured.headers.set("Cache-Control","private, no-store");
+    if(new URL(request.url).protocol==="https:")secured.headers.set("Strict-Transport-Security","max-age=31536000; includeSubDomains");
+    console.log(JSON.stringify({level:"info",event:"request",requestId,method:request.method,path:url.pathname,status:secured.status,durationMs:Number((performance.now()-started).toFixed(1))}));
+    return secured;
   },
 };
 
