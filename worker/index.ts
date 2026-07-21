@@ -30,6 +30,10 @@ const worker = {
     const started=performance.now();
     const requestId=request.headers.get("x-request-id")??crypto.randomUUID();
     const url = new URL(request.url);
+    if(url.pathname.startsWith("/api/")&&!['GET','HEAD','OPTIONS'].includes(request.method)){
+      const contentLength=Number(request.headers.get("content-length")??0);const multipart=request.headers.get("content-type")?.includes("multipart/form-data");const maximum=multipart?6*1024*1024:1024*1024;
+      if(contentLength>maximum)return Response.json({error:"Request body is too large.",requestId},{status:413,headers:{"X-Request-Id":requestId,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+    }
 
     if (url.pathname === "/_vinext/image") {
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];

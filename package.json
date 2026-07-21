@@ -12,6 +12,12 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "perf:smoke": "node scripts/performance-smoke.mjs",
+    "release:preflight": "node scripts/release-preflight.mjs",
+    "release:artifact": "node scripts/release-preflight.mjs --artifact",
+    "release:preflight:production": "node scripts/release-preflight.mjs --production",
+    "test:e2e:smoke": "node scripts/e2e-smoke.mjs",
+    "test:load": "node scripts/load-test.mjs",
+    "test:stress": "node scripts/load-test.mjs --stress",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

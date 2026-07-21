@@ -4,6 +4,8 @@
 
 Run `npm run perf:smoke` against a running server. It reports p50, p95, and maximum latency for the login page and liveness endpoint. Record the output before and after every optimization; do not claim gains without comparable data.
 
+Run `npm run test:load` for the default 10-concurrent liveness load and `npm run test:stress` for the 50-concurrent stress profile. Override duration, concurrency, and p95 budget with `LOAD_DURATION_MS`, `LOAD_CONCURRENCY`, and `LOAD_MAX_P95_MS`. Run these against a production-like preview, not the local sandbox network.
+
 ## Implemented
 
 - Server-side candidate pagination, filters, search, and sorting prevent unbounded workspace payloads.

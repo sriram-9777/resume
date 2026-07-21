@@ -43,6 +43,48 @@
       "when": 1784613846530,
       "tag": "0005_many_baron_zemo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1784630400000,
+      "tag": "0006_secure_workspaces",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1784630460000,
+      "tag": "0007_applications_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1784630520000,
+      "tag": "0008_candidate_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1784630580000,
+      "tag": "0009_rejection_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1784630640000,
+      "tag": "0010_ai_assistants",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1784630700000,
+      "tag": "0011_notifications",
+      "breakpoints": true
     }
   ]
 }

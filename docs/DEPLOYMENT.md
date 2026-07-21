@@ -16,7 +16,7 @@ Never commit `.env`, `.dev.vars`, downloaded OAuth secrets, or API keys. Rotate 
 
 ## Release
 
-1. Run `npm ci`, `npm run lint`, `npm test`, and the browser acceptance flows.
+1. Run `npm ci`, `npm run lint`, `npm run release:preflight`, `npm test`, `npm run release:artifact`, and the browser acceptance flows.
 2. Back up D1 and apply numbered migrations in order.
 3. Deploy a preview and verify `/api/health/live` and `/api/health/ready`.
 4. Promote the exact tested artifact, configure `recruitai.in`, HTTPS, and the Google OAuth production redirect if Google login is enabled later.

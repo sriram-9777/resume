@@ -39,6 +39,20 @@ export function validateWorkspacePayload(body: Record<string, unknown>): string 
   return ["job", "candidate", "interview", "seed"].includes(kind) ? null : "Unknown record type.";
 }
 
+export const APPLICATION_STATUSES=["Applied","Under Review","AI Analysis","Shortlisted","Interview Scheduled","Selected","Rejected"] as const;
+export type ApplicationStatus=(typeof APPLICATION_STATUSES)[number];
+const NEXT_APPLICATION_STATUS:Record<Exclude<ApplicationStatus,"Selected"|"Rejected">,ApplicationStatus>={"Applied":"Under Review","Under Review":"AI Analysis","AI Analysis":"Shortlisted","Shortlisted":"Interview Scheduled","Interview Scheduled":"Selected"};
+
+export function validateApplicationTransition(from:unknown,to:unknown):string|null{
+  const current=String(from) as ApplicationStatus;const next=String(to) as ApplicationStatus;
+  if(!APPLICATION_STATUSES.includes(current)||!APPLICATION_STATUSES.includes(next))return "Invalid application status.";
+  if(current===next)return null;
+  if(current==="Selected"||current==="Rejected")return `A ${current.toLowerCase()} application is final and cannot be changed.`;
+  if(next==="Rejected")return null;
+  if(NEXT_APPLICATION_STATUS[current as keyof typeof NEXT_APPLICATION_STATUS]!==next)return `Move this application from ${current} to ${NEXT_APPLICATION_STATUS[current as keyof typeof NEXT_APPLICATION_STATUS]} before selecting ${next}.`;
+  return null;
+}
+
 export function validateResumeFile(file: File | null, jobId: number): { message: string; status: number } | null {
   if (!file) return { message: "Choose a PDF résumé.", status: 400 };
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {

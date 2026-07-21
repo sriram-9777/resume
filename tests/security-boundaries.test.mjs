@@ -31,3 +31,10 @@ test("worker applies browser security headers",async()=>{
   const source=await readFile(new URL("../worker/index.ts",import.meta.url),"utf8");
   for(const header of ["Content-Security-Policy","X-Content-Type-Options","X-Frame-Options","Referrer-Policy","Permissions-Policy"])assert.match(source,new RegExp(header));
 });
+
+test("worker rejects oversized API request bodies before route processing",async()=>{
+  const source=await readFile(new URL("../worker/index.ts",import.meta.url),"utf8");
+  assert.match(source,/content-length/);
+  assert.match(source,/Request body is too large/);
+  assert.match(source,/multipart\?6\*1024\*1024:1024\*1024/);
+});

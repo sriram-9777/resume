@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validateAnalyzePayload, validatePdfBytes, validateResumeFile, validateWorkspacePayload } from "../app/api/_lib/validation.ts";
+import { validateAnalyzePayload, validateApplicationTransition, validatePdfBytes, validateResumeFile, validateWorkspacePayload } from "../app/api/_lib/validation.ts";
 
 test("workspace API accepts valid records and rejects incomplete records", () => {
   assert.equal(validateWorkspacePayload({ kind:"job",title:"Engineer",department:"Product",location:"Remote" }), null);
@@ -13,6 +13,14 @@ test("workspace API accepts valid records and rejects incomplete records", () =>
 test("AI analysis API accepts candidate ids and rejects invalid payloads", () => {
   assert.equal(validateAnalyzePayload({ candidateId:12 }), null);
   assert.match(validateAnalyzePayload({ candidateId:0 }) ?? "", /required/i);
+});
+
+test("application status follows the canonical lifecycle",()=>{
+  assert.equal(validateApplicationTransition("Applied","Under Review"),null);
+  assert.equal(validateApplicationTransition("Interview Scheduled","Selected"),null);
+  assert.equal(validateApplicationTransition("AI Analysis","Rejected"),null);
+  assert.match(validateApplicationTransition("Applied","Selected")??"",/Under Review/);
+  assert.match(validateApplicationTransition("Selected","Rejected")??"",/final/);
 });
 
 test("résumé API accepts a PDF and rejects unsupported or missing files", () => {

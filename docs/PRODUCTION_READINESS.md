@@ -18,8 +18,8 @@ Date: 21 July 2026
 | Security | Pass with operational action | CSP/headers, CSRF-origin defense, PBKDF2, rate limits, private files, 15-minute JWT; rotate exposed keys and set production secrets |
 | Performance | Pass for architecture | Bounded queries/indexes/timing implemented; run production load baseline after deployment |
 | Monitoring | Pass for platform | Structured logs, request IDs, Server-Timing, audit logs, live/ready health endpoints |
-| Automated tests | Pass | 24 unit/static integration tests, lint and production build pass |
-| Browser E2E | Blocked locally | Browser runner could not reach the sandbox preview; execute the acceptance matrix in preview CI before promotion |
+| Automated tests | Pass | 28 unit/API/security/accessibility tests, migration/artifact preflight, lint and production build pass |
+| Browser E2E | Runner implemented, execution blocked locally | `scripts/e2e-smoke.mjs` covers health, auth, roles, jobs, profile, dashboard and password reset; the sandbox preview did not expose its socket, so execute it against a reachable preview before promotion |
 | Accessibility/cross-browser | Pending preview execution | Semantic labels and responsive CSS are present; verify keyboard, 200% zoom, Chrome/Edge/Firefox/Safari in a reachable preview |
 | Deployment | Prepared, not promoted | CI and runbook added; provider/domain credentials and DNS are external prerequisites |
 | Mobile responsiveness | Code complete, manual gate pending | Responsive recruiter/candidate/login layouts require final preview device sweep |
@@ -36,7 +36,7 @@ Date: 21 July 2026
 
 ## Load, stress, and rollback gate
 
-Run authenticated read traffic at expected peak and a resume-processing workload below the Gemini quota. Reject the release if p95 read latency exceeds 500 ms (excluding cold starts), error rate exceeds 1%, duplicate applications appear, or R2/DB compensation fails. Back up D1, retain the previous Worker version, and roll back the application artifact first; all current migrations are additive.
+Run `npm run test:load`, `npm run test:stress`, authenticated read traffic at expected peak, and a resume-processing workload below the Gemini quota. Reject the release if p95 read latency exceeds 500 ms (excluding cold starts), error rate exceeds 1%, duplicate applications appear, or R2/DB compensation fails. Back up D1, retain the previous Worker version, and roll back the application artifact first; all current migrations are additive.
 
 ## External actions required before production
 
