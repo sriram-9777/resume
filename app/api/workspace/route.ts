@@ -6,9 +6,11 @@ import { validateWorkspacePayload } from "../_lib/validation";
 
 type JobRow = { id:number; title:string; department:string; location:string; employment_type:string; description:string; skills:string; min_experience:number; status:string; created_at:string };
 type CandidateRow = { id:number; name:string; email:string; role:string; experience:number; skills:string; job_id:number|null; stage:string; score:number; created_at:string };
+type ResumeRow = { id:number; candidate_id:number; candidate_name:string; file_name:string; mime_type:string; size:number; status:string; source:string; parsed_data:string; created_at:string };
 
 function shapeJob(row: JobRow) { return { id:row.id,title:row.title,department:row.department,location:row.location,employmentType:row.employment_type,description:row.description,skills:parseSkills(row.skills),minExperience:row.min_experience,status:row.status,createdAt:row.created_at }; }
 function shapeCandidate(row: CandidateRow) { return { id:row.id,name:row.name,email:row.email,role:row.role,experience:row.experience,skills:parseSkills(row.skills),jobId:row.job_id,stage:row.stage,score:row.score,createdAt:row.created_at }; }
+function parseProfile(value:string){try{const parsed=JSON.parse(value) as unknown;return parsed&&typeof parsed==="object"?parsed:null}catch{return null}}
 function pageNumber(value:string|null, fallback:number, max=100){ return Math.min(max,Math.max(1,Number(value)||fallback)); }
 
 export async function GET(request: Request) {
@@ -33,13 +35,15 @@ export async function GET(request: Request) {
       env.DB.prepare(`SELECT * FROM jobs${jobClause} ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`).bind(...jobBinds,pageSize,(jobPage-1)*pageSize),
       env.DB.prepare(`SELECT * FROM candidates${candidateClause} ORDER BY score DESC,created_at DESC LIMIT ? OFFSET ?`).bind(...candidateBinds,pageSize,(candidatePage-1)*pageSize),
       env.DB.prepare("SELECT i.*,c.name AS candidate_name,c.role AS candidate_role FROM interviews i JOIN candidates c ON c.id=i.candidate_id ORDER BY i.scheduled_at ASC LIMIT 100"),
-      env.DB.prepare("SELECT r.id,r.candidate_id,r.file_name,r.mime_type,r.size,r.status,r.source,r.created_at,c.name AS candidate_name FROM resumes r JOIN candidates c ON c.id=r.candidate_id ORDER BY r.created_at DESC LIMIT 100"),
+      env.DB.prepare("SELECT r.id,r.candidate_id,r.file_name,r.mime_type,r.size,r.status,r.source,r.parsed_data,r.created_at,c.name AS candidate_name FROM resumes r JOIN candidates c ON c.id=r.candidate_id ORDER BY r.created_at DESC LIMIT 100"),
       env.DB.prepare(`SELECT COUNT(*) AS count FROM jobs${jobClause}`).bind(...jobBinds),
       env.DB.prepare(`SELECT COUNT(*) AS count FROM candidates${candidateClause}`).bind(...candidateBinds),
     ]);
     const jobsTotal=Number((jobCount.results[0] as {count:number}|undefined)?.count??0);
     const candidatesTotal=Number((candidateCount.results[0] as {count:number}|undefined)?.count??0);
-    return Response.json({user:{displayName:identity.user.displayName,email:identity.user.email},jobs:(jobsResult.results as unknown as JobRow[]).map(shapeJob),candidates:(candidatesResult.results as unknown as CandidateRow[]).map(shapeCandidate),interviews:interviewsResult.results,resumes:resumesResult.results,pagination:{jobs:{page:jobPage,pageSize,total:jobsTotal,totalPages:Math.ceil(jobsTotal/pageSize)},candidates:{page:candidatePage,pageSize,total:candidatesTotal,totalPages:Math.ceil(candidatesTotal/pageSize)}}});
+    const resumeRows=resumesResult.results as unknown as ResumeRow[];const profiles=new Map<number,unknown>();for(const resume of resumeRows)if(!profiles.has(resume.candidate_id))profiles.set(resume.candidate_id,parseProfile(resume.parsed_data));
+    const candidates=(candidatesResult.results as unknown as CandidateRow[]).map(row=>({...shapeCandidate(row),resumeProfile:profiles.get(row.id)??null}));const resumes=resumeRows.map(({parsed_data:_,...resume})=>resume);
+    return Response.json({user:{displayName:identity.user.displayName,email:identity.user.email},jobs:(jobsResult.results as unknown as JobRow[]).map(shapeJob),candidates,interviews:interviewsResult.results,resumes,pagination:{jobs:{page:jobPage,pageSize,total:jobsTotal,totalPages:Math.ceil(jobsTotal/pageSize)},candidates:{page:candidatePage,pageSize,total:candidatesTotal,totalPages:Math.ceil(candidatesTotal/pageSize)}}});
   } catch(error){return Response.json({error:error instanceof Error?error.message:"Unable to load workspace"},{status:500})}
 }
 
